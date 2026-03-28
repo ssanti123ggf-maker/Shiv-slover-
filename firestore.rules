@@ -1,0 +1,119 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - displayName: string (optional)
+    //   - email: string (required)
+    //   - photoURL: string (optional)
+    //   - role: string (optional, enum: ['user', 'admin'])
+    //   - createdAt: timestamp (optional)
+    //
+    // Collection: library
+    // Document ID: {itemId}
+    // Fields:
+    //   - userId: string (required)
+    //   - title: string (required, max 100 chars)
+    //   - type: string (required, enum: ['Notes', 'Flashcards', 'Quiz'])
+    //   - content: string (optional, max 10000 chars)
+    //   - items: string (optional, max 1000 chars)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: stats
+    // Document ID: {statId}
+    // Fields:
+    //   - userId: string (required)
+    //   - date: string (required, format: YYYY-MM-DD)
+    //   - hours: number (required, >= 0)
+    //   - score: number (required, 0-100)
+    //
+    // Collection: activity
+    // Document ID: {activityId}
+    // Fields:
+    //   - userId: string (required)
+    //   - userName: string (required, max 50 chars)
+    //   - action: string (required, max 100 chars)
+    //   - timestamp: timestamp (required)
+    //   - color: string (optional)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid == request.auth.uid &&
+             data.email is string &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() < 500)) &&
+             (!('role' in data) || data.role in ['user', 'admin']);
+    }
+
+    function isValidLibraryItem(data) {
+      return data.keys().hasAll(['userId', 'title', 'type', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             data.type in ['Notes', 'Flashcards', 'Quiz'] &&
+             (!('content' in data) || (data.content is string && data.content.size() <= 10000)) &&
+             (!('items' in data) || (data.items is string && data.items.size() <= 1000));
+    }
+
+    function isValidStat(data) {
+      return data.keys().hasAll(['userId', 'date', 'hours', 'score']) &&
+             data.userId == request.auth.uid &&
+             data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+             data.hours is number && data.hours >= 0 &&
+             data.score is number && data.score >= 0 && data.score <= 100;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['userId', 'userName', 'action', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.userName is string && data.userName.size() > 0 && data.userName.size() <= 50 &&
+             data.action is string && data.action.size() > 0 && data.action.size() <= 100;
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidUser(request.resource.data);
+    }
+
+    match /library/{itemId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidLibraryItem(request.resource.data);
+      allow update: if isDocOwner() && isValidLibraryItem(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /stats/{statId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidStat(request.resource.data);
+      allow update: if isDocOwner() && isValidStat(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /activity/{activityId} {
+      allow read: if true; // Public feed
+      allow create: if isAuthenticated() && isValidActivity(request.resource.data);
+      allow update, delete: if false; // Activities are immutable
+    }
+  }
+}

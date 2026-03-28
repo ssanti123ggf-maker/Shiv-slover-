@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user account information and settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "LibraryItem": {
+      "title": "Library Item",
+      "description": "A saved resource like notes, flashcards, or a quiz.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["Notes", "Flashcards", "Quiz"] },
+        "content": { "type": "string" },
+        "items": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "type"]
+    },
+    "StudyStat": {
+      "title": "Study Statistic",
+      "description": "Daily study metrics for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "hours": { "type": "number" },
+        "score": { "type": "number" }
+      },
+      "required": ["userId", "date"]
+    },
+    "ActivityLog": {
+      "title": "Activity Log",
+      "description": "A record of a recent user action.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "action": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "color": { "type": "string" }
+      },
+      "required": ["userId", "userName", "action", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile documents."
+    },
+    "/library/{itemId}": {
+      "schema": "LibraryItem",
+      "description": "Saved educational resources."
+    },
+    "/stats/{statId}": {
+      "schema": "StudyStat",
+      "description": "Daily study statistics."
+    },
+    "/activity/{activityId}": {
+      "schema": "ActivityLog",
+      "description": "Global live activity feed."
+    }
+  }
+}
